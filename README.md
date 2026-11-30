@@ -2,8 +2,9 @@
 
 ## Cómo ejecutar
 
+Primero: Es necesario crear un archivo .env a partir del .env.example con tus propias credenciales de Mongo_URI y PORT.
+
 ```bash
-Primero: Es necesario crear un archivo .env a partir del .env.example con tus propias credenciales de Mongo_URI y PORT-
 npm install
 npm run dev
 ```
