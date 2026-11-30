@@ -3,8 +3,9 @@
 ## Cómo ejecutar
 
 ```bash
+Primero: Es necesario crear un archivo .env a partir del .env.example con tus propias credenciales de Mongo_URI y PORT-
 npm install
-npm start
+npm run dev
 ```
 
 El servidor corre en http://localhost:3000
@@ -19,4 +20,4 @@ El servidor corre en http://localhost:3000
 | PUT    | /productos/:id    | Implementado  |
 | DELETE | /productos/:id    | Implementado  |
 
-Los productos se guardan en memoria; al reiniciar el servidor, se restauran los datos iniciales.
+Los productos se guardan en base de datos MongoDB; al reiniciar el servidor, los datos permanecen.
