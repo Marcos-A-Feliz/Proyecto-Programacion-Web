@@ -2,149 +2,43 @@ require('dotenv').config()
 
 const express = require('express')
 const mongoose = require('mongoose')
-const Producto = require('./models/Producto')
+
+const productoRoutes = require('./routes/productoRoutes')
+const authRoutes = require('./routes/authRoutes')
 
 const app = express()
 const PORT = process.env.PORT || 3000
 
+// Sin esto req.body llega undefined en las peticiones con JSON
 app.use(express.json())
 
-function manejarError(error, res) {
-    if (error.name === 'CastError') {
-        return res.status(400).json({ mensaje: 'Id no valido' })
-    }
+app.use('/productos', productoRoutes)
+app.use('/auth', authRoutes)
 
-    if (error.name === 'ValidationError') {
-        return res.status(400).json({ mensaje: 'Datos no validos: ' + error.message })
-    }
-
-    console.error(error)
-    res.status(500).json({ mensaje: 'Error interno del servidor' })
-}
-
-function validarProducto(body) {
-    const { nombre, descripcion, precio } = body
-
-    if (precio === undefined || precio === null || precio === '') {
-        return 'El precio es obligatorio'
-    }
-
-    if (!nombre || !descripcion) {
-        return 'Los campos nombre y descripcion son obligatorios'
-    }
-
-    const precioNumerico = parseFloat(precio)
-    if (isNaN(precioNumerico) || precioNumerico <= 0) {
-        return 'El precio debe ser un número mayor a cero'
-    }
-
-    return null
-}
-app.get('/productos', async (req, res) => {
-    try {
-        const productos = await Producto.find()
-        res.json(productos)
-    } catch (error) {
-        manejarError(error, res)
-    }
-})
-
-app.get('/productos/:id', async (req, res) => {
-    try {
-        const producto = await Producto.findById(req.params.id)
-
-        if (!producto) {
-            return res.status(404).json({ mensaje: 'Producto no encontrado' })
-        }
-
-        res.json(producto)
-    } catch (error) {
-        manejarError(error, res)
-    }
-})
-
-app.post('/productos', async (req, res) => {
-    const errorValidacion = validarProducto(req.body)
-    if (errorValidacion) {
-        return res.status(400).json({ mensaje: errorValidacion })
-    }
-
-    try {
-        const { nombre, descripcion, precio } = req.body
-
-        const nuevoProducto = await Producto.create({
-            nombre,
-            descripcion,
-            precio: parseFloat(precio)
-        })
-
-        res.status(201).json(nuevoProducto)
-    } catch (error) {
-        manejarError(error, res)
-    }
-})
-
-app.put('/productos/:id', async (req, res) => {
-    const errorValidacion = validarProducto(req.body)
-    if (errorValidacion) {
-        return res.status(400).json({ mensaje: errorValidacion })
-    }
-
-    try {
-        const { nombre, descripcion, precio } = req.body
-
-        // new: true devuelve el producto ya actualizado; runValidators aplica las reglas del schema
-        const productoActualizado = await Producto.findByIdAndUpdate(
-            req.params.id,
-            { nombre, descripcion, precio: parseFloat(precio) },
-            { new: true, runValidators: true }
-        )
-
-        if (!productoActualizado) {
-            return res.status(404).json({ mensaje: 'Producto no encontrado' })
-        }
-
-        res.json(productoActualizado)
-    } catch (error) {
-        manejarError(error, res)
-    }
-})
-
-app.delete('/productos/:id', async (req, res) => {
-    try {
-        const productoEliminado = await Producto.findByIdAndDelete(req.params.id)
-
-        if (!productoEliminado) {
-            return res.status(404).json({ mensaje: 'Producto no encontrado' })
-        }
-
-        res.json({
-            mensaje: 'Producto eliminado',
-            producto: productoEliminado
-        })
-    } catch (error) {
-        manejarError(error, res)
-    }
-})
-
+// Va después de las rutas para responder en JSON y no con la página HTML por defecto de Express
 app.use((req, res) => {
     res.status(404).json({ mensaje: 'Ruta no encontrada' })
 })
 
+// Lleva 4 parámetros para que Express lo trate como manejador de errores (p. ej. JSON mal escrito)
 app.use((error, req, res, next) => {
+    // Si la respuesta ya empezó a enviarse no se puede cambiar; se delega a Express
     if (res.headersSent) {
         return next(error)
     }
 
+    // Solo se respeta un status de error válido; cualquier otro valor se trata como 500
     const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600
         ? error.status
         : 500
+    // Mensajes genéricos para no exponer detalles internos al cliente
     const mensaje = status === 400
         ? 'La solicitud contiene JSON inválido'
         : status < 500
             ? 'Solicitud no válida'
             : 'Error interno del servidor'
 
+    // Solo se registran los 5xx: los 4xx son fallos del cliente, no del servidor
     if (status >= 500) {
         console.error(error)
     }
@@ -152,7 +46,7 @@ app.use((error, req, res, next) => {
     res.status(status).json({ mensaje })
 })
 
-// Conexión a MongoDB
+// Se escucha solo tras conectar para no aceptar peticiones sin base de datos disponible
 mongoose.connect(process.env.MONGODB_URI)
     .then(() => {
         console.log('Conectado a MongoDB')

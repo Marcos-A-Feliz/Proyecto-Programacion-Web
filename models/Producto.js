@@ -1,11 +1,18 @@
 const mongoose = require('mongoose')
 
-// Plantilla de producto: define los campos y sus validaciones
 const productoSchema = new mongoose.Schema({
     nombre: { type: String, required: true },
     descripcion: { type: String, required: true },
-    // El precio es obligatorio y no puede ser negativo
-    precio: { type: Number, required: true, min: 1 }
+    // Se repite la regla del controlador para proteger la base si se guarda desde otro sitio
+    // Validador propio en lugar de min porque min es inclusivo y aceptaría el 0
+    precio: {
+        type: Number,
+        required: true,
+        validate: {
+            validator: (valor) => valor > 0,
+            message: 'El precio debe ser mayor que cero'
+        }
+    }
 })
 
 module.exports = mongoose.model('Producto', productoSchema)
